@@ -1,0 +1,65 @@
+# Signs the Sonny.Revit lease every day. Source and steps: licensing/ and docs/licensing-operations.md of Sonny.Revit.
+#
+# Every day: sign a new active lease (30 days), check it against the public keys, and only then overwrite
+# lease/sonny-revit.lease.json and push. A failed step turns the run red and the published lease stays as it was.
+# Run by hand with status "revoked" to stop every install.
+name: sign-lease
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      status:
+        description: 'active, or revoked to stop every install'
+        type: choice
+        options: [active, revoked]
+        default: active
+
+permissions:
+  contents: write
+
+concurrency: sign-lease
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A revoke whose second step (disabling this workflow) was missed must not be undone by the next scheduled run: only a run by
+      # hand with status active turns a revoked lease back on.
+      - name: Keep a revoked lease revoked
+        id: guard
+        if: github.event_name == 'schedule'
+        shell: pwsh
+        run: |
+          if (Test-Path lease/sonny-revit.lease.json) {
+            $check = pwsh -NoProfile -File ./licensing/lease.ps1 verify -Lease lease/sonny-revit.lease.json -PublicKeys licensing/public-keys.txt -MinDays 0
+            if (($check -join "`n") -match '(?m)^status\s+revoked') {
+              "skip=true" >> $env:GITHUB_OUTPUT
+              Write-Output 'The published lease is revoked: the scheduled signing leaves it so.'
+            }
+          }
+          # verify fails (2, 3) on an expired lease or one of a retired key: that must not stop the signing that mends it.
+          exit 0
+
+      - name: Sign, check, then publish the lease
+        if: steps.guard.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          SONNY_LEASE_PRIVATE_KEY: ${{ secrets.SONNY_LEASE_PRIVATE_KEY }}
+          LEASE_STATUS: ${{ inputs.status || 'active' }}
+        run: ./licensing/publish-lease.ps1 -KeyId k1 -Status $env:LEASE_STATUS -Target lease/sonny-revit.lease.json -PublicKeys licensing/public-keys.txt
+
+      - name: Commit and push the lease
+        if: steps.guard.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          LEASE_STATUS: ${{ inputs.status || 'active' }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add lease/sonny-revit.lease.json
+          git commit -m "lease: $env:LEASE_STATUS $(Get-Date -AsUTC -Format 'yyyy-MM-ddTHH:mm:ssZ')"
+          git push

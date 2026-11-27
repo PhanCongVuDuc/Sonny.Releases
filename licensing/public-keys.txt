@@ -1,0 +1,2 @@
+# One line per lease public key: "<keyId> <base64 of the 64-byte P-256 point X||Y>". Empty: every lease is refused (build pack stops).
+k1 Y+8Lv+dErZ/R9EZRoVFOMR0BJB4OpRrvSgtH6KD6NYjPRye3RuY7kaILdZ+AmjuJnuMngf6FWGogHfWo0Y1F6g==

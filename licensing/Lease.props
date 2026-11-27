@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Where the signed lease is published. The add-in's address, lease.ps1, the workflow templates and
+       docs/licensing-operations.md all use these three values; LeaseToolTest keeps the templates in step. -->
+  <PropertyGroup>
+    <SonnyLeaseRepository>PhanCongVuDuc/Sonny.Releases</SonnyLeaseRepository>
+    <SonnyLeaseBranch>main</SonnyLeaseBranch>
+    <SonnyLeasePath>lease/sonny-revit.lease.json</SonnyLeasePath>
+  </PropertyGroup>
+
+</Project>
